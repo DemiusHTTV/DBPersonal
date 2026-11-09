@@ -120,7 +120,7 @@ begin
 
     end;
 
-    --Ну и кнш добавляем связи
+    -- Внешние ключи справочников.
 
     begin
 
@@ -131,15 +131,15 @@ end $$;
 do $$
 begin
 
-    -- Таблица  нужна расчёту 
+    -- Заполняем справочник начальными данными только при первом создании.
     if to_regclass('public.calc_correction_temperature') is null then
-        create table calc_correction_temperature
+        create table if not exists public.calc_correction_temperature
         (
             temperature numeric(8,2) not null primary key,
             correction  numeric(8,2) not null
         );
 
-        insert into calc_correction_temperature(temperature, correction)
+        insert into public.calc_correction_temperature(temperature, correction)
         values(0, 0.5), (5, 0.5), (10, 1), (20, 1), (25, 2), (30, 3.5), (40, 4.5);
     end if;
 
@@ -163,6 +163,9 @@ end;
 $$;
 
 
+-- Установка функций и процедуры одним блоком.
+do $install$
+begin
 create or replace function public.my_interpolation_func(p_target_temp numeric)
 returns public."interType"
 language plpgsql
@@ -512,3 +515,5 @@ $body$;
 
 comment on procedure public.calc_meteo11(input_params)
     is 'Расчёт приближенного бюллетеня Метео-11 по стандартным высотам';
+end;
+$install$;

@@ -1,67 +1,67 @@
 -- Выполнять после script.sql в одной транзакции.
 
-CREATE TABLE BaseUnits (
-    id INTEGER PRIMARY KEY,
-    name CHARACTER VARYING(100) NOT NULL UNIQUE,
-    symbol CHARACTER VARYING(32) NOT NULL UNIQUE
+create table baseunits (
+    id integer primary key,
+    name character varying(100) not null unique,
+    symbol character varying(32) not null unique
 );
 
-INSERT INTO BaseUnits (id, name, symbol) VALUES (1, 'Метр', 'м');
-INSERT INTO BaseUnits (id, name, symbol) VALUES (2, 'Кельвин', 'К');
-INSERT INTO BaseUnits (id, name, symbol) VALUES (3, 'Паскаль', 'Па');
-INSERT INTO BaseUnits (id, name, symbol) VALUES (4, 'Радиан', 'рад');
-INSERT INTO BaseUnits (id, name, symbol) VALUES (5, 'Метр в секунду', 'м/с');
+insert into baseunits (id, name, symbol) values (1, 'Метр', 'м');
+insert into baseunits (id, name, symbol) values (2, 'Кельвин', 'К');
+insert into baseunits (id, name, symbol) values (3, 'Паскаль', 'Па');
+insert into baseunits (id, name, symbol) values (4, 'Радиан', 'рад');
+insert into baseunits (id, name, symbol) values (5, 'Метр в секунду', 'м/с');
 
-CREATE TABLE Units (
-    id INTEGER PRIMARY KEY,
-    base_unit_id INTEGER NOT NULL REFERENCES BaseUnits (id),
-    name CHARACTER VARYING(100) NOT NULL,
-    symbol CHARACTER VARYING(32) NOT NULL UNIQUE
+create table units (
+    id integer primary key,
+    base_unit_id integer not null references baseunits (id),
+    name character varying(100) not null,
+    symbol character varying(32) not null unique
 );
 
-INSERT INTO Units (id, base_unit_id, name, symbol) VALUES (1, 1, 'Метр', 'м');
-INSERT INTO Units (id, base_unit_id, name, symbol) VALUES (2, 2, 'Градус Цельсия', '°C');
-INSERT INTO Units (id, base_unit_id, name, symbol) VALUES (3, 3, 'Миллиметр ртутного столба', 'мм рт. ст.');
-INSERT INTO Units (id, base_unit_id, name, symbol) VALUES (4, 4, 'Большое деление угломера', 'б. д. у.');
-INSERT INTO Units (id, base_unit_id, name, symbol) VALUES (5, 5, 'Метр в секунду', 'м/с');
+insert into units (id, base_unit_id, name, symbol) values (1, 1, 'Метр', 'м');
+insert into units (id, base_unit_id, name, symbol) values (2, 2, 'Градус Цельсия', '°C');
+insert into units (id, base_unit_id, name, symbol) values (3, 3, 'Миллиметр ртутного столба', 'мм рт. ст.');
+insert into units (id, base_unit_id, name, symbol) values (4, 4, 'Большое деление угломера', 'б. д. у.');
+insert into units (id, base_unit_id, name, symbol) values (5, 5, 'Метр в секунду', 'м/с');
 
-CREATE TABLE ParameterTypes (
-    id INTEGER PRIMARY KEY,
-    name CHARACTER VARYING(255) NOT NULL,
-    unit_id INTEGER NOT NULL REFERENCES Units (id)
+create table parametertypes (
+    id integer primary key,
+    name character varying(255) not null,
+    unit_id integer not null references units (id)
 );
 
 -- Переносим наименования и заменяем текстовые единицы ссылками.
-INSERT INTO ParameterTypes (id, name, unit_id)
-SELECT p.id, p.name, u.id
-FROM Params p, Units u
-WHERE p.unit = u.symbol;
+insert into parametertypes (id, name, unit_id)
+select p.id, p.name, u.id
+from params p, units u
+where p.unit = u.symbol;
 
-ALTER TABLE Params ADD COLUMN parameter_type_id INTEGER;
+alter table params add column parameter_type_id integer;
 
-UPDATE Params
-SET parameter_type_id = id;
+update params
+set parameter_type_id = id;
 
 -- Внешний ключ остановит миграцию, если для старого параметра
 -- не нашлось единицы в справочнике.
-ALTER TABLE Params ADD CONSTRAINT params_type_required
-    CHECK (parameter_type_id IS NOT NULL);
-ALTER TABLE Params ADD CONSTRAINT params_type_fk
-    FOREIGN KEY (parameter_type_id) REFERENCES ParameterTypes (id);
+alter table params add constraint params_type_required
+    check (parameter_type_id is not null);
+alter table params add constraint params_type_fk
+    foreign key (parameter_type_id) references parametertypes (id);
 
 -- Идентификаторы Params сохраняют связи с Measurements и EquipmentParams.
-ALTER TABLE Params DROP COLUMN unit RESTRICT;
-ALTER TABLE Params DROP COLUMN name RESTRICT;
+alter table params drop column unit restrict;
+alter table params drop column name restrict;
 
-SELECT p.created_date AS "Дата измерения",
-       p.name AS "Номер пачки",
-       u.name AS "ФИО сотрудника",
-       pt.name || ' (' || un.symbol || ')' AS "Параметр и ед. измерения",
-       m.value AS "Значение"
-FROM Measurements m, Packs p, Users u, Params pa, ParameterTypes pt, Units un
-WHERE m.id_pack = p.id
-  AND p.id_user = u.id
-  AND m.id_param = pa.id
-  AND pa.parameter_type_id = pt.id
-  AND pt.unit_id = un.id
-ORDER BY 1, 2, 4, 5;
+select p.created_date as "Дата измерения",
+       p.name as "Номер пачки",
+       u.name as "ФИО сотрудника",
+       pt.name || ' (' || un.symbol || ')' as "Параметр и ед. измерения",
+       m.value as "Значение"
+from measurements m, packs p, users u, params pa, parametertypes pt, units un
+where m.id_pack = p.id
+  and p.id_user = u.id
+  and m.id_param = pa.id
+  and pa.parameter_type_id = pt.id
+  and pt.unit_id = un.id
+order by 1, 2, 4, 5;
